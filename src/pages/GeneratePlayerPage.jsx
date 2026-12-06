@@ -80,7 +80,6 @@ export default function GeneratePlayerPage() {
   const [status, setStatus] = useState("ready")
   const [soundOn, setSoundOn] = useState(true)
   const [voices, setVoices] = useState([])
-  const [voiceId, setVoiceId] = useState("")
   const { range, drawn } = drawState
   const drawnSet = new Set(drawn)
   const available = Array.from({ length: range.max - range.min + 1 }, (_, index) => range.min + index).filter((number) => !drawnSet.has(number))
@@ -89,9 +88,8 @@ export default function GeneratePlayerPage() {
   const musicRef = useRef(null)
   const soundOnRef = useRef(true)
   const drawingRef = useRef(false)
-  const preferredVoice = voices.find((voice) => voice.voiceURI === voiceId)
-    || voices.find((voice) => /natural|neural|enhanced|premium/i.test(voice.name))
-    || voices.find((voice) => /google/i.test(voice.name))
+  const preferredVoice = voices.find((voice) => /microsoft\s+mark\b/i.test(voice.name) && voice.lang.toLowerCase() === "en-us")
+    || voices.find((voice) => voice.lang.toLowerCase() === "en-us")
     || voices.find((voice) => voice.default)
     || voices[0]
 
@@ -115,12 +113,6 @@ export default function GeneratePlayerPage() {
       musicRef.current.disconnect()
       musicRef.current = null
     }
-  }
-
-  const previewVoice = () => {
-    if (!soundOnRef.current || !("speechSynthesis" in window)) return
-    window.speechSynthesis.cancel()
-    announce("Get ready for the next player selection!", preferredVoice)
   }
 
   const toggleSound = () => {
@@ -249,21 +241,7 @@ export default function GeneratePlayerPage() {
           </button>
         </div>
 
-        <section aria-labelledby="announcer-heading" className="mt-7 rounded-2xl border border-border bg-card p-5 sm:mt-8 sm:p-6">
-          <div className="flex flex-wrap items-end gap-3">
-            <div className="min-w-48 flex-1">
-              <label id="announcer-heading" htmlFor="announcer-voice" className="mb-1 block text-sm font-semibold text-foreground">Announcer voice</label>
-              <select id="announcer-voice" value={voiceId} onChange={(event) => setVoiceId(event.target.value)} disabled={status === "drawing" || !voices.length} className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-60">
-                <option value="">Automatic voice</option>
-                {voices.map((voice) => <option key={voice.voiceURI} value={voice.voiceURI}>{voice.name} ({voice.lang})</option>)}
-              </select>
-            </div>
-            <button type="button" onClick={previewVoice} disabled={!soundOn || status === "drawing" || !("speechSynthesis" in window)} className="rounded-lg border border-primary px-5 py-2 text-sm font-bold text-primary transition hover:bg-primary hover:text-primary-foreground disabled:opacity-50">Preview voice</button>
-          </div>
-          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">Choose from the English voices available on this device. Music plays during the draw.</p>
-        </section>
-
-        <section aria-labelledby="range-heading" className="mt-5 rounded-2xl border border-border bg-card p-5 sm:p-6">
+        <section aria-labelledby="range-heading" className="mt-7 rounded-2xl border border-border bg-card p-5 sm:mt-8 sm:p-6">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
               <h2 id="range-heading" className="text-lg font-bold text-foreground">Draw range</h2>
