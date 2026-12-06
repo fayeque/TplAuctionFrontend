@@ -23,7 +23,7 @@ export default function PlayerDetailsPage() {
 
   const canAssignPlayer =
   typeof window !== "undefined" &&
-  localStorage.getItem("tplPasscode") === "abc123";
+  localStorage.getItem("tplPasscode")?.toUpperCase() === "ABC123";
 
   useEffect(() => {
     const fetchPlayerDetails = async () => {
