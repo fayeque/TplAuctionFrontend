@@ -27,7 +27,7 @@ function randomFrom(numbers) {
   return numbers[Math.floor(Math.random() * numbers.length)]
 }
 
-function playTone(context, frequency, duration, start = context.currentTime, volume = 0.18) {
+function playTone(context, frequency, duration, start = context.currentTime, volume = 0.18, destination = context.destination) {
   const oscillator = context.createOscillator()
   const gain = context.createGain()
   oscillator.type = "triangle"
@@ -36,20 +36,39 @@ function playTone(context, frequency, duration, start = context.currentTime, vol
   gain.gain.exponentialRampToValueAtTime(volume, start + 0.015)
   gain.gain.exponentialRampToValueAtTime(0.0001, start + duration)
   oscillator.connect(gain)
-  gain.connect(context.destination)
+  gain.connect(destination)
   oscillator.start(start)
   oscillator.stop(start + duration)
 }
 
-function announce(text) {
+function announce(text, voice, onEnd) {
   if (!("speechSynthesis" in window) || !("SpeechSynthesisUtterance" in window)) return
   try {
     const speech = new SpeechSynthesisUtterance(text)
-    speech.lang = "en-US"
-    speech.rate = 0.95
+    if (voice) speech.voice = voice
+    speech.lang = voice?.lang || "en-US"
+    speech.rate = 1.05
+    speech.pitch = 1.08
     speech.volume = 1
+    speech.onend = onEnd || null
+    speech.onerror = onEnd || null
     window.speechSynthesis.speak(speech)
   } catch { /* The draw works when speech is unavailable. */ }
+}
+
+function createBackgroundMusic(context) {
+  const output = context.createGain()
+  output.gain.value = 0.32
+  output.connect(context.destination)
+  const notes = [220, 277.18, 329.63, 440, 329.63, 277.18, 246.94, 329.63]
+  const start = context.currentTime
+  for (let index = 0; index < 28; index += 1) {
+    playTone(context, notes[index % notes.length], 0.24, start + index * 0.28, 0.1, output)
+    if (index % 4 === 0) playTone(context, 110, 0.35, start + index * 0.28, 0.12, output)
+  }
+  output.gain.setValueAtTime(0.32, start + 7.4)
+  output.gain.exponentialRampToValueAtTime(0.0001, start + 7.9)
+  return output
 }
 
 export default function GeneratePlayerPage() {
@@ -60,25 +79,58 @@ export default function GeneratePlayerPage() {
   const [displayNumber, setDisplayNumber] = useState(null)
   const [status, setStatus] = useState("ready")
   const [soundOn, setSoundOn] = useState(true)
+  const [voices, setVoices] = useState([])
+  const [voiceId, setVoiceId] = useState("")
   const { range, drawn } = drawState
   const drawnSet = new Set(drawn)
   const available = Array.from({ length: range.max - range.min + 1 }, (_, index) => range.min + index).filter((number) => !drawnSet.has(number))
   const timerRef = useRef(null)
   const audioRef = useRef(null)
+  const musicRef = useRef(null)
   const soundOnRef = useRef(true)
   const drawingRef = useRef(false)
+  const preferredVoice = voices.find((voice) => voice.voiceURI === voiceId)
+    || voices.find((voice) => /natural|neural|enhanced|premium/i.test(voice.name))
+    || voices.find((voice) => /google/i.test(voice.name))
+    || voices.find((voice) => voice.default)
+    || voices[0]
+
+  useEffect(() => {
+    if (!("speechSynthesis" in window)) return
+    const updateVoices = () => setVoices(window.speechSynthesis.getVoices().filter((voice) => voice.lang.toLowerCase().startsWith("en")))
+    updateVoices()
+    window.speechSynthesis.addEventListener("voiceschanged", updateVoices)
+    return () => window.speechSynthesis.removeEventListener("voiceschanged", updateVoices)
+  }, [])
 
   useEffect(() => () => {
     window.clearTimeout(timerRef.current)
+    if (musicRef.current) musicRef.current.disconnect()
     if (audioRef.current) audioRef.current.close().catch(() => {})
     if ("speechSynthesis" in window) window.speechSynthesis.cancel()
   }, [])
+
+  const stopMusic = () => {
+    if (musicRef.current) {
+      musicRef.current.disconnect()
+      musicRef.current = null
+    }
+  }
+
+  const previewVoice = () => {
+    if (!soundOnRef.current || !("speechSynthesis" in window)) return
+    window.speechSynthesis.cancel()
+    announce("Get ready for the next player selection!", preferredVoice)
+  }
 
   const toggleSound = () => {
     const enabled = !soundOnRef.current
     soundOnRef.current = enabled
     setSoundOn(enabled)
-    if (!enabled && "speechSynthesis" in window) window.speechSynthesis.cancel()
+    if (!enabled) {
+      stopMusic()
+      if ("speechSynthesis" in window) window.speechSynthesis.cancel()
+    }
     if (audioRef.current) {
       const operation = enabled ? audioRef.current.resume() : audioRef.current.suspend()
       operation.catch(() => {})
@@ -128,14 +180,16 @@ export default function GeneratePlayerPage() {
 
     let context = null
     if (soundOnRef.current) {
+      stopMusic()
       if ("speechSynthesis" in window) window.speechSynthesis.cancel()
-      announce("New player selection starts.")
+      announce("New player selection starts! Get ready!", preferredVoice)
       try {
         const AudioContext = window.AudioContext || window.webkitAudioContext
         if (AudioContext) {
           context = audioRef.current || new AudioContext()
           audioRef.current = context
           if (context.state === "suspended") context.resume().catch(() => {})
+          musicRef.current = createBackgroundMusic(context)
         }
       } catch {
         context = null
@@ -164,14 +218,17 @@ export default function GeneratePlayerPage() {
               playTone(context, 783.99, 0.4, now + 0.24, 0.22)
             } catch { /* Audio is optional; the draw still completes. */ }
           }
-          announce(`Let's begin the auction for player number ${result}.`)
+          const currentMusic = musicRef.current
+          announce(`Let's begin the auction for player number ${result}!`, preferredVoice, () => {
+            if (musicRef.current === currentMusic) stopMusic()
+          })
         }
         return
       }
 
       setDisplayNumber(randomFrom(available))
       if (soundOnRef.current && context && context.state === "running") {
-        try { playTone(context, 440 + (elapsed / duration) * 220, 0.08) } catch { /* Audio is optional. */ }
+        try { playTone(context, 440 + (elapsed / duration) * 220, 0.08, context.currentTime, 0.07) } catch { /* Audio is optional. */ }
       }
       timerRef.current = window.setTimeout(tick, 65 + Math.floor((elapsed / duration) ** 2 * 190))
     }
@@ -192,7 +249,21 @@ export default function GeneratePlayerPage() {
           </button>
         </div>
 
-        <section aria-labelledby="range-heading" className="mt-7 rounded-2xl border border-border bg-card p-5 sm:mt-8 sm:p-6">
+        <section aria-labelledby="announcer-heading" className="mt-7 rounded-2xl border border-border bg-card p-5 sm:mt-8 sm:p-6">
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="min-w-48 flex-1">
+              <label id="announcer-heading" htmlFor="announcer-voice" className="mb-1 block text-sm font-semibold text-foreground">Announcer voice</label>
+              <select id="announcer-voice" value={voiceId} onChange={(event) => setVoiceId(event.target.value)} disabled={status === "drawing" || !voices.length} className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-60">
+                <option value="">Automatic voice</option>
+                {voices.map((voice) => <option key={voice.voiceURI} value={voice.voiceURI}>{voice.name} ({voice.lang})</option>)}
+              </select>
+            </div>
+            <button type="button" onClick={previewVoice} disabled={!soundOn || status === "drawing" || !("speechSynthesis" in window)} className="rounded-lg border border-primary px-5 py-2 text-sm font-bold text-primary transition hover:bg-primary hover:text-primary-foreground disabled:opacity-50">Preview voice</button>
+          </div>
+          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">Choose from the English voices available on this device. Music plays during the draw.</p>
+        </section>
+
+        <section aria-labelledby="range-heading" className="mt-5 rounded-2xl border border-border bg-card p-5 sm:p-6">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
               <h2 id="range-heading" className="text-lg font-bold text-foreground">Draw range</h2>
