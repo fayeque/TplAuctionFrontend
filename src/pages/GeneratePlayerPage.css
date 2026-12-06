@@ -81,6 +81,8 @@
   letter-spacing: -0.06em;
 }
 
+.draw-number-large { font-size: clamp(3rem, 10vw, 4.5rem); }
+
 .is-drawing .draw-ring-outer { animation: draw-spin 2s linear infinite; }
 .is-drawing .draw-ring-inner { animation: draw-spin 4s linear infinite reverse; }
 .is-drawing .draw-number { animation: draw-pulse 0.28s ease-in-out infinite alternate; }

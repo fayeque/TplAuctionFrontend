@@ -3,11 +3,28 @@ import { ArrowLeft, AudioLines, CircleDot, Sparkles, Volume2, VolumeX } from "lu
 import { Link } from "react-router-dom"
 import "./GeneratePlayerPage.css"
 
-const DRAW_RANGE = { min: 1, max: 16 }
+const DEFAULT_RANGE = { min: 1, max: 16 }
+const DRAW_STORAGE_KEY = "tplPlayerDraw"
 const DRAW_DURATION = 3200
+const MAX_NUMBER = 9999
 
-function randomNumber({ min, max }) {
-  return Math.floor(Math.random() * (max - min + 1)) + min
+function readDrawState() {
+  try {
+    const saved = localStorage.getItem(DRAW_STORAGE_KEY)
+    if (!saved) return { range: DEFAULT_RANGE, drawn: [] }
+    const parsed = JSON.parse(saved)
+    const { min, max } = parsed.range
+    if (!Number.isInteger(min) || !Number.isInteger(max) || min < 1 || max > MAX_NUMBER || min > max || !Array.isArray(parsed.drawn) || !parsed.drawn.every((number) => Number.isInteger(number) && number >= 1 && number <= MAX_NUMBER)) {
+      throw new Error("Invalid saved draw")
+    }
+    return { range: { min, max }, drawn: [...new Set(parsed.drawn)] }
+  } catch {
+    return { range: DEFAULT_RANGE, drawn: [], error: "The saved draw could not be read. Check browser storage before continuing." }
+  }
+}
+
+function randomFrom(numbers) {
+  return numbers[Math.floor(Math.random() * numbers.length)]
 }
 
 function playTone(context, frequency, duration, start = context.currentTime) {
@@ -25,9 +42,16 @@ function playTone(context, frequency, duration, start = context.currentTime) {
 }
 
 export default function GeneratePlayerPage() {
+  const [drawState, setDrawState] = useState(readDrawState)
+  const [minInput, setMinInput] = useState(() => String(drawState.range.min))
+  const [maxInput, setMaxInput] = useState(() => String(drawState.range.max))
+  const [error, setError] = useState(() => drawState.error || "")
   const [displayNumber, setDisplayNumber] = useState(null)
   const [status, setStatus] = useState("ready")
   const [soundOn, setSoundOn] = useState(true)
+  const { range, drawn } = drawState
+  const drawnSet = new Set(drawn)
+  const available = Array.from({ length: range.max - range.min + 1 }, (_, index) => range.min + index).filter((number) => !drawnSet.has(number))
   const timerRef = useRef(null)
   const audioRef = useRef(null)
   const drawingRef = useRef(false)
@@ -37,9 +61,45 @@ export default function GeneratePlayerPage() {
     if (audioRef.current) audioRef.current.close().catch(() => {})
   }, [])
 
+  const saveDrawState = (nextState) => {
+    try {
+      localStorage.setItem(DRAW_STORAGE_KEY, JSON.stringify(nextState))
+      setDrawState(nextState)
+      setError("")
+      return true
+    } catch {
+      setError("Could not save the draw in this browser. Please check browser storage and try again.")
+      return false
+    }
+  }
+
+  const applyRange = (event) => {
+    event.preventDefault()
+    const min = Number(minInput)
+    const max = Number(maxInput)
+    if (!minInput || !maxInput || !Number.isInteger(min) || !Number.isInteger(max) || min < 1 || max > MAX_NUMBER || min > max) {
+      setError(`Enter whole numbers from 1 to ${MAX_NUMBER}; the start must not exceed the end.`)
+      return
+    }
+    if (saveDrawState({ range: { min, max }, drawn })) {
+      setDisplayNumber(null)
+      setStatus("ready")
+    }
+  }
+
+  const resetDraw = () => {
+    if (window.confirm("Start a new round? This clears all previously drawn numbers in this browser.")) {
+      if (saveDrawState({ range, drawn: [] })) {
+        setDisplayNumber(null)
+        setStatus("ready")
+      }
+    }
+  }
+
   const startDraw = () => {
-    if (drawingRef.current) return
+    if (drawingRef.current || !available.length || drawState.error) return
     drawingRef.current = true
+    setError("")
     setStatus("drawing")
 
     let context = null
@@ -59,14 +119,16 @@ export default function GeneratePlayerPage() {
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches
     const duration = reducedMotion ? 250 : DRAW_DURATION
     const start = performance.now()
-    const result = randomNumber(DRAW_RANGE)
+    const result = randomFrom(available)
 
     const tick = () => {
       const elapsed = performance.now() - start
       if (elapsed >= duration) {
-        setDisplayNumber(result)
-        setStatus("complete")
+        const saved = saveDrawState({ range, drawn: [...drawn, result] })
+        setDisplayNumber(saved ? result : null)
+        setStatus(saved ? "complete" : "ready")
         drawingRef.current = false
+        if (!saved) return
         if (context && context.state === "running") {
           try {
             const now = context.currentTime
@@ -78,7 +140,7 @@ export default function GeneratePlayerPage() {
         return
       }
 
-      setDisplayNumber(randomNumber(DRAW_RANGE))
+      setDisplayNumber(randomFrom(available))
       if (context && context.state === "running") {
         try { playTone(context, 300 + Math.random() * 120, 0.05) } catch { /* Audio is optional. */ }
       }
@@ -101,7 +163,29 @@ export default function GeneratePlayerPage() {
           </button>
         </div>
 
-        <section className="draw-stage mt-7 overflow-hidden rounded-3xl border border-border bg-card text-center sm:mt-8">
+        <section aria-labelledby="range-heading" className="mt-7 rounded-2xl border border-border bg-card p-5 sm:mt-8 sm:p-6">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <h2 id="range-heading" className="text-lg font-bold text-foreground">Draw range</h2>
+              <p className="mt-1 text-sm leading-relaxed text-muted-foreground">Choose the first and last player numbers. Previously drawn numbers stay excluded.</p>
+            </div>
+            <div className="rounded-full border border-primary/30 px-3 py-1 text-sm font-semibold text-primary">{available.length} remaining</div>
+          </div>
+          <form onSubmit={applyRange} noValidate className="mt-5 flex flex-wrap items-end gap-3">
+            <div className="min-w-28 flex-1">
+              <label htmlFor="draw-min" className="mb-1 block text-sm font-semibold text-foreground">From</label>
+              <input id="draw-min" type="number" min="1" max={MAX_NUMBER} step="1" value={minInput} onChange={(event) => setMinInput(event.target.value)} disabled={status === "drawing"} className="w-full rounded-lg border border-border bg-background px-3 py-2 text-foreground focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-50" />
+            </div>
+            <div className="min-w-28 flex-1">
+              <label htmlFor="draw-max" className="mb-1 block text-sm font-semibold text-foreground">To</label>
+              <input id="draw-max" type="number" min="1" max={MAX_NUMBER} step="1" value={maxInput} onChange={(event) => setMaxInput(event.target.value)} disabled={status === "drawing"} className="w-full rounded-lg border border-border bg-background px-3 py-2 text-foreground focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-50" />
+            </div>
+            <button type="submit" disabled={status === "drawing" || !!drawState.error} className="rounded-lg border border-primary px-5 py-2 text-sm font-bold text-primary transition hover:bg-primary hover:text-primary-foreground disabled:opacity-50">Apply range</button>
+          </form>
+          {error && <p role="alert" className="mt-3 text-sm text-destructive">{error}</p>}
+        </section>
+
+        <section className="draw-stage mt-5 overflow-hidden rounded-3xl border border-border bg-card text-center">
           <div className="draw-stage-top flex items-center justify-between gap-3 border-b border-border px-5 py-4 text-xs font-bold uppercase tracking-widest text-muted-foreground sm:px-8">
             <span className="inline-flex items-center gap-2"><CircleDot className="h-4 w-4 text-primary" aria-hidden="true" /> TPL Auction</span>
             <span className="text-primary">The player draw</span>
@@ -117,18 +201,28 @@ export default function GeneratePlayerPage() {
               <div className="draw-ring draw-ring-inner"></div>
               <div className="draw-number-panel">
                 <span className="draw-number-label">PLAYER NO.</span>
-                <span className="draw-number">{displayNumber === null ? "--" : String(displayNumber).padStart(2, "0")}</span>
+                <span className={`draw-number ${displayNumber >= 100 ? "draw-number-large" : ""}`}>{displayNumber === null ? "--" : String(displayNumber).padStart(2, "0")}</span>
                 <span className="draw-number-status">{status === "drawing" ? "SELECTING" : status === "complete" ? "SELECTED" : "READY TO DRAW"}</span>
               </div>
             </div>
             <p className="sr-only" role="status" aria-live="polite">{status === "drawing" ? "Drawing a number" : status === "complete" ? `Selected number ${displayNumber}` : "Ready to draw"}</p>
 
-            <button type="button" onClick={startDraw} disabled={status === "drawing"} className="draw-button mt-7 inline-flex min-w-56 items-center justify-center gap-2 rounded-xl bg-primary px-8 py-4 text-sm font-black uppercase tracking-wider text-primary-foreground transition hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary disabled:cursor-wait disabled:opacity-70">
+            <button type="button" onClick={startDraw} disabled={status === "drawing" || !available.length || !!drawState.error} className="draw-button mt-7 inline-flex min-w-56 items-center justify-center gap-2 rounded-xl bg-primary px-8 py-4 text-sm font-black uppercase tracking-wider text-primary-foreground transition hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-70">
               {status === "drawing" ? <AudioLines className="h-5 w-5" aria-hidden="true" /> : <Sparkles className="h-5 w-5" aria-hidden="true" />}
-              {status === "drawing" ? "Drawing..." : status === "complete" ? "Draw again" : "Generate number"}
+              {status === "drawing" ? "Drawing..." : !available.length ? "All numbers drawn" : status === "complete" ? "Draw again" : "Generate number"}
             </button>
-            <p className="mt-4 text-sm text-muted-foreground">Drawing from <span className="font-bold text-foreground">{DRAW_RANGE.min}–{DRAW_RANGE.max}</span> · Each draw is random</p>
+            <p className="mt-4 text-sm text-muted-foreground">Drawing from <span className="font-bold text-foreground">{range.min}–{range.max}</span> · No repeats in this round</p>
           </div>
+        </section>
+        <section aria-labelledby="drawn-heading" className="mt-5 rounded-2xl border border-border bg-card p-5 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 id="drawn-heading" className="text-lg font-bold text-foreground">Drawn numbers <span className="text-muted-foreground">({drawn.length})</span></h2>
+              <p className="mt-1 text-sm text-muted-foreground">Saved in this browser, even after a refresh.</p>
+            </div>
+            <button type="button" onClick={resetDraw} disabled={!drawn.length || status === "drawing" || !!drawState.error} className="rounded-lg border border-border px-4 py-2 text-sm font-semibold text-foreground transition hover:border-primary disabled:opacity-50">Start new round</button>
+          </div>
+          {drawn.length > 0 && <div className="mt-4 flex flex-wrap gap-2" aria-label="Previously drawn numbers">{drawn.map((number) => <span key={number} className="rounded-lg bg-background px-3 py-2 text-sm font-bold text-primary">{number}</span>)}</div>}
         </section>
       </div>
     </main>
