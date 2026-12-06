@@ -27,18 +27,29 @@ function randomFrom(numbers) {
   return numbers[Math.floor(Math.random() * numbers.length)]
 }
 
-function playTone(context, frequency, duration, start = context.currentTime) {
+function playTone(context, frequency, duration, start = context.currentTime, volume = 0.18) {
   const oscillator = context.createOscillator()
   const gain = context.createGain()
-  oscillator.type = "sine"
+  oscillator.type = "triangle"
   oscillator.frequency.value = frequency
   gain.gain.setValueAtTime(0.0001, start)
-  gain.gain.exponentialRampToValueAtTime(0.06, start + 0.015)
+  gain.gain.exponentialRampToValueAtTime(volume, start + 0.015)
   gain.gain.exponentialRampToValueAtTime(0.0001, start + duration)
   oscillator.connect(gain)
   gain.connect(context.destination)
   oscillator.start(start)
   oscillator.stop(start + duration)
+}
+
+function announce(text) {
+  if (!("speechSynthesis" in window) || !("SpeechSynthesisUtterance" in window)) return
+  try {
+    const speech = new SpeechSynthesisUtterance(text)
+    speech.lang = "en-US"
+    speech.rate = 0.95
+    speech.volume = 1
+    window.speechSynthesis.speak(speech)
+  } catch { /* The draw works when speech is unavailable. */ }
 }
 
 export default function GeneratePlayerPage() {
@@ -54,12 +65,25 @@ export default function GeneratePlayerPage() {
   const available = Array.from({ length: range.max - range.min + 1 }, (_, index) => range.min + index).filter((number) => !drawnSet.has(number))
   const timerRef = useRef(null)
   const audioRef = useRef(null)
+  const soundOnRef = useRef(true)
   const drawingRef = useRef(false)
 
   useEffect(() => () => {
     window.clearTimeout(timerRef.current)
     if (audioRef.current) audioRef.current.close().catch(() => {})
+    if ("speechSynthesis" in window) window.speechSynthesis.cancel()
   }, [])
+
+  const toggleSound = () => {
+    const enabled = !soundOnRef.current
+    soundOnRef.current = enabled
+    setSoundOn(enabled)
+    if (!enabled && "speechSynthesis" in window) window.speechSynthesis.cancel()
+    if (audioRef.current) {
+      const operation = enabled ? audioRef.current.resume() : audioRef.current.suspend()
+      operation.catch(() => {})
+    }
+  }
 
   const saveDrawState = (nextState) => {
     try {
@@ -103,7 +127,9 @@ export default function GeneratePlayerPage() {
     setStatus("drawing")
 
     let context = null
-    if (soundOn) {
+    if (soundOnRef.current) {
+      if ("speechSynthesis" in window) window.speechSynthesis.cancel()
+      announce("New player selection starts.")
       try {
         const AudioContext = window.AudioContext || window.webkitAudioContext
         if (AudioContext) {
@@ -129,20 +155,23 @@ export default function GeneratePlayerPage() {
         setStatus(saved ? "complete" : "ready")
         drawingRef.current = false
         if (!saved) return
-        if (context && context.state === "running") {
-          try {
-            const now = context.currentTime
-            playTone(context, 523.25, 0.22, now)
-            playTone(context, 659.25, 0.22, now + 0.12)
-            playTone(context, 783.99, 0.4, now + 0.24)
-          } catch { /* Audio is optional; the draw still completes. */ }
+        if (soundOnRef.current) {
+          if (context && context.state === "running") {
+            try {
+              const now = context.currentTime
+              playTone(context, 523.25, 0.22, now, 0.22)
+              playTone(context, 659.25, 0.22, now + 0.12, 0.22)
+              playTone(context, 783.99, 0.4, now + 0.24, 0.22)
+            } catch { /* Audio is optional; the draw still completes. */ }
+          }
+          announce(`Let's begin the auction for player number ${result}.`)
         }
         return
       }
 
       setDisplayNumber(randomFrom(available))
-      if (context && context.state === "running") {
-        try { playTone(context, 300 + Math.random() * 120, 0.05) } catch { /* Audio is optional. */ }
+      if (soundOnRef.current && context && context.state === "running") {
+        try { playTone(context, 440 + (elapsed / duration) * 220, 0.08) } catch { /* Audio is optional. */ }
       }
       timerRef.current = window.setTimeout(tick, 65 + Math.floor((elapsed / duration) ** 2 * 190))
     }
@@ -157,7 +186,7 @@ export default function GeneratePlayerPage() {
           <Link to="/" className="inline-flex items-center gap-2 text-sm font-semibold text-muted-foreground transition hover:text-foreground">
             <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back to teams
           </Link>
-          <button type="button" onClick={() => setSoundOn((value) => !value)} aria-pressed={soundOn} aria-label={soundOn ? "Turn sound off" : "Turn sound on"} className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2 text-sm font-semibold text-foreground transition hover:border-primary">
+          <button type="button" onClick={toggleSound} aria-pressed={soundOn} aria-label={soundOn ? "Turn sound off" : "Turn sound on"} className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2 text-sm font-semibold text-foreground transition hover:border-primary">
             {soundOn ? <Volume2 className="h-4 w-4" aria-hidden="true" /> : <VolumeX className="h-4 w-4" aria-hidden="true" />}
             Sound {soundOn ? "on" : "off"}
           </button>
