@@ -88,13 +88,12 @@ export default function Header() {
               All Players
             </Link>
             {isAdmin && (
-              <button
-                type="button"
-                disabled
-                className="text-white font-semibold text-sm px-3 py-1 rounded"
+              <Link
+                to="/generate-player"
+                className="text-white hover:text-amber-400 transition font-semibold text-sm px-3 py-1 rounded hover:bg-slate-700/50"
               >
                 Generate Player
-              </button>
+              </Link>
             )}
             {/* <Link
               to="/addPlayer"
