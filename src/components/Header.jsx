@@ -6,6 +6,7 @@ import { useState } from "react"
 
 export default function Header() {
   const [serialNo, setSerialNo] = useState("")
+  const isAdmin = localStorage.getItem("tplPasscode") === "abc123"
   const navigate = useNavigate()
 
   const handleSearch = (e) => {
@@ -86,6 +87,14 @@ export default function Header() {
             >
               All Players
             </Link>
+            {isAdmin && (
+              <Link
+                to="/generate-player"
+                className="text-white hover:text-amber-400 transition font-semibold text-sm px-3 py-1 rounded hover:bg-slate-700/50"
+              >
+                Generate Player
+              </Link>
+            )}
             {/* <Link
               to="/addPlayer"
               className="text-white hover:text-amber-400 transition font-semibold text-sm px-3 py-1 rounded hover:bg-slate-700/50"
