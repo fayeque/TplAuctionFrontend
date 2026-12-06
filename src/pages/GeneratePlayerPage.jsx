@@ -211,6 +211,16 @@ export default function GeneratePlayerPage() {
               {status === "drawing" ? <AudioLines className="h-5 w-5" aria-hidden="true" /> : <Sparkles className="h-5 w-5" aria-hidden="true" />}
               {status === "drawing" ? "Drawing..." : !available.length ? "All numbers drawn" : status === "complete" ? "Draw again" : "Generate number"}
             </button>
+            {status === "complete" && displayNumber !== null && (
+              <div className="mt-4">
+                <Link
+                  to={`/playerDetails/${displayNumber}`}
+                  className="inline-flex min-w-56 items-center justify-center rounded-xl border border-primary px-8 py-3 text-sm font-bold text-primary transition hover:bg-primary hover:text-primary-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
+                >
+                  View player #{displayNumber}
+                </Link>
+              </div>
+            )}
             <p className="mt-4 text-sm text-muted-foreground">Drawing from <span className="font-bold text-foreground">{range.min}–{range.max}</span> · No repeats in this round</p>
           </div>
         </section>
