@@ -4,22 +4,9 @@ import { Link, useNavigate } from "react-router-dom"
 import { Trophy, Search } from "lucide-react"
 import { useState } from "react"
 
-export default function Header({ isAdmin, onAdminLogin, onAdminLogout }) {
+export default function Header() {
   const [serialNo, setSerialNo] = useState("")
-  const [showAdminForm, setShowAdminForm] = useState(false)
-  const [adminCode, setAdminCode] = useState("")
-  const [adminError, setAdminError] = useState("")
-
-  const handleAdminLogin = (event) => {
-    event.preventDefault()
-    if (onAdminLogin(adminCode)) {
-      setAdminCode("")
-      setAdminError("")
-      setShowAdminForm(false)
-    } else {
-      setAdminError("Invalid code or browser storage is unavailable.")
-    }
-  }
+  const isAdmin = localStorage.getItem("tplPasscode") === "abc123"
   const navigate = useNavigate()
 
   const handleSearch = (e) => {
@@ -101,21 +88,14 @@ export default function Header({ isAdmin, onAdminLogin, onAdminLogout }) {
               All Players
             </Link>
             {isAdmin && (
-              <Link
-                to="/generate-player"
-                className="text-white hover:text-amber-400 transition font-semibold text-sm px-3 py-1 rounded hover:bg-slate-700/50"
+              <button
+                type="button"
+                disabled
+                className="text-white font-semibold text-sm px-3 py-1 rounded"
               >
                 Generate Player
-              </Link>
+              </button>
             )}
-            <button
-              type="button"
-              onClick={() => isAdmin ? onAdminLogout() : setShowAdminForm((show) => !show)}
-              aria-expanded={isAdmin ? undefined : showAdminForm}
-              className="text-amber-400 hover:text-amber-300 transition font-semibold text-sm px-3 py-1 rounded hover:bg-slate-700/50"
-            >
-              {isAdmin ? "Exit admin" : "Admin access"}
-            </button>
             {/* <Link
               to="/addPlayer"
               className="text-white hover:text-amber-400 transition font-semibold text-sm px-3 py-1 rounded hover:bg-slate-700/50"
@@ -130,16 +110,6 @@ export default function Header({ isAdmin, onAdminLogin, onAdminLogout }) {
             </Link> */}
           </nav>
         </div>
-        {showAdminForm && !isAdmin && (
-          <form onSubmit={handleAdminLogin} className="mt-3 flex flex-wrap items-end gap-2">
-            <div>
-              <label htmlFor="admin-code" className="mb-1 block text-sm font-semibold text-slate-200">Admin code</label>
-              <input id="admin-code" type="password" value={adminCode} onChange={(event) => setAdminCode(event.target.value)} autoComplete="off" required className="rounded-lg border border-slate-600 bg-slate-700 px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-amber-500" />
-            </div>
-            <button type="submit" className="rounded-lg bg-amber-500 px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-amber-400">Unlock</button>
-            {adminError && <p role="alert" className="w-full text-sm text-red-300">{adminError}</p>}
-          </form>
-        )}
       </div>
     </header>
   )
