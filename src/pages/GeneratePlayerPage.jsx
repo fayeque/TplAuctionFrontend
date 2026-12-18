@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import { ArrowLeft, AudioLines, CircleDot, Sparkles, Volume2, VolumeX } from "lucide-react"
 import { Link } from "react-router-dom"
+import { playTone } from "../audio"
 import "./GeneratePlayerPage.css"
 
 const DEFAULT_RANGE = { min: 1, max: 16 }
@@ -64,20 +65,6 @@ function readDrawState() {
 
 function randomFrom(numbers) {
   return numbers[Math.floor(Math.random() * numbers.length)]
-}
-
-function playTone(context, frequency, duration, start, volume, destination, waveform) {
-  const oscillator = context.createOscillator()
-  const gain = context.createGain()
-  oscillator.type = waveform
-  oscillator.frequency.value = frequency
-  gain.gain.setValueAtTime(0.0001, start)
-  gain.gain.exponentialRampToValueAtTime(volume, start + Math.min(0.015, duration / 4))
-  gain.gain.exponentialRampToValueAtTime(0.0001, start + duration)
-  oscillator.connect(gain)
-  gain.connect(destination)
-  oscillator.start(start)
-  oscillator.stop(start + duration)
 }
 
 function announce(text, voice) {

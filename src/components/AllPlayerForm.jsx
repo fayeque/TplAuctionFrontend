@@ -116,7 +116,7 @@ export default function AllPlayersPage() {
                             <div className="bg-gradient-to-r from-green-500/20 to-emerald-500/20 border border-green-500/30 rounded-lg px-3 py-1.5">
                               <div className="flex items-center gap-1.5">
                                 <Trophy className="w-4 h-4 text-green-400" />
-                                <span className="font-bold text-green-400 text-sm">₹{player.soldPrice}L</span>
+                                <span className="font-bold text-green-400 text-sm">₹{player.soldPrice}{player.soldPrice === 0 ? "" : "L"}</span>
                               </div>
                             </div>
                           ) : (

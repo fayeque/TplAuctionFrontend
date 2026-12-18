@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { Link, useParams } from "react-router-dom"
 import useSWR from "swr"
 import { toast } from "sonner"
@@ -18,18 +18,26 @@ async function fetchAuctionData(url) {
   return result
 }
 
-function speakAnnouncement(text) {
+function findMalePlayerVoice(voices) {
+  return voices.find((voice) => /^hi(?:-|$)/i.test(voice.lang) && /\b(?:Madhur|Hemant|male)\b/i.test(voice.name))
+    || voices.find((voice) => /^en-IN$/i.test(voice.lang) && /\b(?:Prabhat|Ravi|male)\b/i.test(voice.name))
+    || voices.find((voice) => /^en(?:-|$)/i.test(voice.lang) && /\b(?:Mark|David|Guy|male)\b/i.test(voice.name))
+}
+
+function speakAnnouncement(text, { language = "en-US", preferredVoice } = {}) {
   if (!("speechSynthesis" in window) || !("SpeechSynthesisUtterance" in window)) return
   try {
     window.speechSynthesis.cancel()
     const utterance = new SpeechSynthesisUtterance(text)
     const voices = window.speechSynthesis.getVoices()
-    const voice = voices.find((item) => /microsoft\s+mark\b/i.test(item.name) && item.lang.toLowerCase() === "en-us")
+    const hindi = language === "hi-IN"
+    const voice = preferredVoice
+      || voices.find((item) => /microsoft\s+mark\b/i.test(item.name) && item.lang.toLowerCase() === "en-us")
       || voices.find((item) => item.lang.toLowerCase() === "en-us")
     if (voice) utterance.voice = voice
-    utterance.lang = "en-US"
-    utterance.rate = 1.05
-    utterance.pitch = 1.08
+    utterance.lang = voice?.lang ?? language
+    utterance.rate = hindi ? 0.95 : 1.05
+    utterance.pitch = hindi ? 1 : 1.08
     utterance.volume = 1
     window.speechSynthesis.speak(utterance)
   } catch { /* The result remains visible when speech is unavailable. */ }
@@ -38,6 +46,7 @@ function speakAnnouncement(text) {
 export default function PlayerDetailsPage() {
   const { serialNo } = useParams()
   const playerMenuRef = useRef(null)
+  const pendingVoiceRef = useRef(null)
   const { data: playerResponse, error: playerError, isLoading: playerLoading, mutate: refreshPlayer } = useSWR(`${API_BASE_URL}/api/player/${serialNo}?year=${AUCTION_YEAR}`, fetchAuctionData)
   const player = playerResponse?.data
   const teamListUrl = player
@@ -57,6 +66,46 @@ export default function PlayerDetailsPage() {
   const isEditingSale = Boolean(player?.soldTo) && editingPlayerId === player._id
   const isLoading = (playerLoading && !playerResponse) || (teamsLoading && !teamsResponse)
   const hasLoadError = Boolean((!playerResponse && playerError) || (!teamsResponse && teamsError) || !player)
+  const playerName = player?.playerName
+  const canReadName = typeof window !== "undefined"
+    && "speechSynthesis" in window && "SpeechSynthesisUtterance" in window
+
+  const cancelPendingVoice = useCallback(() => {
+    pendingVoiceRef.current?.()
+    pendingVoiceRef.current = null
+  }, [])
+
+  const readPlayerName = useCallback((manual = false) => {
+    if (!playerName || !canReadName) return
+    cancelPendingVoice()
+
+    const speech = window.speechSynthesis
+    const announceName = (preferredVoice) => speakAnnouncement(playerName, {
+      language: "hi-IN", preferredVoice,
+    })
+    const voice = findMalePlayerVoice(speech.getVoices())
+    if (voice) {
+      announceName(voice)
+      return
+    }
+
+    const onVoicesChanged = () => {
+      const availableVoice = findMalePlayerVoice(speech.getVoices())
+      if (availableVoice) {
+        cancelPendingVoice()
+        announceName(availableVoice)
+      }
+    }
+    const timer = window.setTimeout(() => {
+      cancelPendingVoice()
+      if (manual) toast.error("No supported male voice is available in this browser.")
+    }, 800)
+    speech.addEventListener("voiceschanged", onVoicesChanged)
+    pendingVoiceRef.current = () => {
+      window.clearTimeout(timer)
+      speech.removeEventListener("voiceschanged", onVoicesChanged)
+    }
+  }, [playerName, canReadName, cancelPendingVoice])
 
   useEffect(() => {
     if (isLoading || hasLoadError) return
@@ -67,6 +116,17 @@ export default function PlayerDetailsPage() {
     })
     return () => window.cancelAnimationFrame(frame)
   }, [serialNo, isLoading, hasLoadError])
+
+  useEffect(() => {
+    if (isLoading || hasLoadError || !playerName || !canReadName) return
+
+    const frame = window.requestAnimationFrame(() => readPlayerName())
+    return () => {
+      window.cancelAnimationFrame(frame)
+      window.speechSynthesis.cancel()
+      cancelPendingVoice()
+    }
+  }, [serialNo, isLoading, hasLoadError, playerName, canReadName, readPlayerName, cancelPendingVoice])
 
   function clearSaleForm() {
     setEditingPlayerId(null)
@@ -112,6 +172,7 @@ export default function PlayerDetailsPage() {
       } else {
         const teamName = teamsById.get(teamId).teamName
         setResult({ type: "sold", teamName, price: updatedPlayer.soldPrice })
+        cancelPendingVoice()
         speakAnnouncement(`Congratulations! ${player.playerName} is sold to ${teamName} for ${updatedPlayer.soldPrice.toLocaleString("en-IN")} rupees!`)
         toast.success("Player successfully assigned!")
       }
@@ -125,7 +186,7 @@ export default function PlayerDetailsPage() {
   function handleSold(event) {
     event.preventDefault()
     const price = Number(soldPrice)
-    if (!selectedTeamId || !Number.isFinite(price) || price <= 0) {
+    if (!selectedTeamId || !soldPrice.trim() || !Number.isFinite(price) || price < 0) {
       toast.error("Select a team and enter a valid sold amount.")
       return
     }
@@ -163,6 +224,7 @@ export default function PlayerDetailsPage() {
             setSelectedTeamId={setSelectedTeamId} submitting={submitting}
             isEditingSale={isEditingSale} onEditSale={editSale} onCancelEdit={clearSaleForm}
             onSold={handleSold} onUnsold={handleUnsold}
+            onReadName={canReadName && playerName ? () => readPlayerName(true) : undefined}
           />
           <TeamPurseBoard teams={teams} />
         </div>

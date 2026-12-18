@@ -1,9 +1,9 @@
-import { UserRound } from "lucide-react"
+import { UserRound, Volume2 } from "lucide-react"
 import { AUCTION_YEAR, backendAssetUrl } from "../api"
 
 export default function PlayerSpotlight({
   player, serialNo, teams, canAssignPlayer, soldPrice, setSoldPrice, selectedTeamId,
-  setSelectedTeamId, submitting, isEditingSale, onEditSale, onCancelEdit, onSold, onUnsold,
+  setSelectedTeamId, submitting, isEditingSale, onEditSale, onCancelEdit, onSold, onUnsold, onReadName,
 }) {
   const isSold = Boolean(player.soldTo)
   const soldTeam = teams.find((team) => String(team._id || team.id) === String(player.soldTo))
@@ -22,7 +22,14 @@ export default function PlayerSpotlight({
   return (
     <section className="player-stage" aria-label="Player presentation">
       <div className="player-stage-header">
-        <span>Player #{String(player.serialNo || serialNo).padStart(2, "0")}</span>
+        <div className="player-stage-number">
+          <span>Player #{String(player.serialNo || serialNo).padStart(2, "0")}</span>
+          {onReadName && (
+            <button type="button" className="player-read-name" onClick={onReadName} aria-label="Read player name aloud" title="Read player name aloud">
+              <Volume2 size={14} aria-hidden="true" />
+            </button>
+          )}
+        </div>
         <span className="player-stage-live"><span aria-hidden="true" />{isSold ? "Sold" : "On the block"}</span>
       </div>
       <div className="player-stage-content">
@@ -61,7 +68,7 @@ export default function PlayerSpotlight({
             <form onSubmit={onSold} className="player-auction-form">
               <div className="player-form-fields">
                 <div><label htmlFor="auction-team">Sold to team</label><select id="auction-team" value={selectedTeamId} onChange={(event) => setSelectedTeamId(event.target.value)} required disabled={submitting}><option value="">Select a team</option>{teams.map((team) => <option key={team._id || team.id} value={team._id || team.id}>{team.teamName}</option>)}</select></div>
-                <div><label htmlFor="auction-price">Sold amount (₹)</label><input id="auction-price" type="number" min="0.01" step="0.01" value={soldPrice} onChange={(event) => setSoldPrice(event.target.value)} placeholder="Enter amount" required disabled={submitting} /></div>
+                <div><label htmlFor="auction-price">Sold amount (₹)</label><input id="auction-price" type="number" min="0" step="0.01" value={soldPrice} onChange={(event) => setSoldPrice(event.target.value)} placeholder="Enter amount" required disabled={submitting} /></div>
               </div>
               <div className="player-actions">
                 <button type="submit" className="player-sold-button" disabled={submitting}>

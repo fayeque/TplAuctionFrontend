@@ -65,6 +65,7 @@
 
 .player-stage-header {
   display: flex;
+  align-items: center;
   justify-content: space-between;
   gap: 10px;
   padding: 9px 14px;
@@ -76,6 +77,26 @@
   text-transform: uppercase;
   font-weight: 700;
 }
+
+.player-stage-number {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.player-read-name {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 24px;
+  margin-block: -5px;
+  border: 1px solid hsl(var(--primary) / .35);
+  border-radius: 5px;
+  color: hsl(var(--primary));
+}
+
+.player-read-name:hover { background: hsl(var(--primary) / .12); }
+.player-read-name:focus-visible { outline: 2px solid hsl(var(--primary)); outline-offset: 2px; }
 
 .player-stage-live {
   display: flex;
