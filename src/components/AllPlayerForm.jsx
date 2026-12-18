@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react"
 import { Search, Users, Trophy, Calendar, User } from "lucide-react"
 import { Link } from "react-router-dom"
+import { API_BASE_URL, AUCTION_YEAR, backendAssetUrl } from "../api"
 
 export default function AllPlayersPage() {
   const [players, setPlayers] = useState([])
@@ -16,7 +17,7 @@ export default function AllPlayersPage() {
 
   const fetchPlayers = async () => {
     try {
-      const response = await fetch("https://tplauctionbackend.onrender.com/api/player/summary/all")
+      const response = await fetch(`${API_BASE_URL}/api/player/summary/all?year=${AUCTION_YEAR}`)
       const result = await response.json()
 
       if (result.success) {
@@ -76,8 +77,8 @@ export default function AllPlayersPage() {
               <p className="text-slate-400">No players found matching your search.</p>
             </div>
           ) : (
-            filteredPlayers.map((player, index) => (
-              <Link key={index} to={`/playerDetails/${index + 1}`} className="block">
+            filteredPlayers.map((player) => (
+              <Link key={player.serialNo} to={`/playerDetails/${player.serialNo}`} className="block">
                 <div className="group relative bg-gradient-to-r from-slate-900/80 to-slate-800/80 backdrop-blur-sm rounded-lg border border-slate-700/50 hover:border-amber-500/50 transition-all duration-300 hover:shadow-lg hover:shadow-amber-500/10 overflow-hidden">
                   {/* Gradient overlay on hover */}
                   <div className="absolute inset-0 bg-gradient-to-r from-amber-500/0 to-orange-500/0 group-hover:from-amber-500/5 group-hover:to-orange-500/5 transition-all duration-300" />
@@ -88,7 +89,7 @@ export default function AllPlayersPage() {
                       <div className="w-16 h-16 rounded-full overflow-hidden ring-2 ring-slate-700 group-hover:ring-amber-500 transition-all duration-300">
                         {player.pictureUrl ? (
                           <img
-                            src={`https://tplauctionbackend.onrender.com${player.pictureUrl}` || "/placeholder.svg"}
+                            src={backendAssetUrl(player.pictureUrl)}
                             alt={player.playerName}
                             className="w-full h-full object-cover"
                           />

@@ -6,8 +6,10 @@ import { zodResolver } from "@hookform/resolvers/zod"
 import { z } from "zod"
 import { toast } from "sonner"
 import { Upload, X } from "lucide-react"
+import { API_BASE_URL } from "../api"
 
 const playerSchema = z.object({
+  year: z.string().regex(/^[1-9]\d{3}$/, "Enter a four-digit auction year"),
   serialNo: z.string().min(1, "Serial number is required"),
   playerName: z.string().min(2, "Player name must be at least 2 characters"),
   role: z.enum(["Batsman", "Bowler", "Allrounder"]),
@@ -35,6 +37,7 @@ export default function AddPlayerForm() {
   } = useForm({
     resolver: zodResolver(playerSchema),
     defaultValues: {
+      year: "2026",
       role: "Allrounder",
       wicketKeeper: "True",
     },
@@ -72,6 +75,7 @@ export default function AddPlayerForm() {
       setIsLoading(true)
 
       const formData = new FormData()
+      formData.append("year", data.year)
       formData.append("serialNo", data.serialNo)
       formData.append("playerName", data.playerName)
       formData.append("role", data.role)
@@ -80,7 +84,6 @@ export default function AddPlayerForm() {
       if (data.age) formData.append("age", data.age)
       if (selectedFile) formData.append("picture", selectedFile)
 
-      const API_BASE_URL = "https://tplauctionbackend.onrender.com" // Change this to your backend URL
       const response = await fetch(`${API_BASE_URL}/api/player/add`, {
         method: "POST",
         body: formData,
@@ -88,7 +91,7 @@ export default function AddPlayerForm() {
 
       if (!response.ok) {
         const error = await response.json()
-        toast.error(error.message || "Failed to add player")
+        toast.error(error.error || error.message || "Failed to add player")
         return
       }
 
@@ -105,6 +108,20 @@ export default function AddPlayerForm() {
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="bg-white rounded-lg shadow-lg p-4 md:p-8 space-y-4 md:space-y-6">
+      <div>
+        <label htmlFor="year" className="block text-sm font-semibold text-slate-700 mb-2">Auction Year</label>
+        <input
+          id="year"
+          type="number"
+          min="1000"
+          max="9999"
+          step="1"
+          required
+          {...register("year")}
+          className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-transparent"
+        />
+        {errors.year && <p className="text-red-500 text-sm mt-1">{errors.year.message}</p>}
+      </div>
       <div>
         <label htmlFor="serialNo" className="block text-sm font-semibold text-slate-700 mb-2">
           Serial Number <span className="text-red-500">*</span>

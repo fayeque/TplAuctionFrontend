@@ -4,9 +4,7 @@ import { useState, useEffect } from "react"
 import { useParams, useNavigate } from "react-router-dom"
 import { Shield, DollarSign, Users, ArrowLeft, User } from "lucide-react"
 import { toast } from "sonner"
-
-// const API_BASE_URL = "http://localhost:5000"
-const API_BASE_URL = "https://tplauctionbackend.onrender.com"
+import { API_BASE_URL, backendAssetUrl } from "../api"
 
 
 
@@ -102,7 +100,7 @@ export default function TeamDetailsPage() {
             <div className="flex-shrink-0">
               {team.teamLogo ? (
                 <img
-                  src={`https://tplauctionbackend.onrender.com${team.teamLogo}`}
+                  src={backendAssetUrl(team.teamLogo)}
                   alt={`${team.teamName} logo`}
                   className="w-16 h-16 lg:w-20 lg:h-20 rounded-full object-cover border-2 border-amber-500 shadow-lg"
                 />
@@ -170,7 +168,7 @@ export default function TeamDetailsPage() {
                     <div className="flex flex-col items-center gap-2 mb-3">
                       {player.pictureUrl ? (
                         <img
-                          src={`https://tplauctionbackend.onrender.com${player.pictureUrl}`}
+                          src={backendAssetUrl(player.pictureUrl)}
                           alt={player.playerName}
                           className="w-12 h-12 rounded-full object-cover border-2 border-amber-500"
                         />

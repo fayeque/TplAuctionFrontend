@@ -1,0 +1,18 @@
+.team-dashboard-card {
+  background: linear-gradient(150deg, hsl(var(--card)), hsl(var(--background)));
+}
+
+.team-logo-watermark {
+  position: absolute;
+  top: 5%;
+  right: -6%;
+  width: 84%;
+  height: 90%;
+  object-fit: contain;
+  object-position: right center;
+  opacity: .24;
+  filter: saturate(.75);
+  mask-image: radial-gradient(ellipse at 57% 50%, black 28%, rgb(0 0 0 / .85) 46%, transparent 73%);
+  pointer-events: none;
+  user-select: none;
+}

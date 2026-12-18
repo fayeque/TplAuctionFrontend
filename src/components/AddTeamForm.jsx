@@ -6,8 +6,10 @@ import { zodResolver } from "@hookform/resolvers/zod"
 import { z } from "zod"
 import { toast } from "sonner"
 import { Upload, X } from "lucide-react"
+import { API_BASE_URL, AUCTION_YEAR } from "../api"
 
 const teamSchema = z.object({
+  year: z.string().regex(/^[1-9]\d{3}$/, "Enter a four-digit auction year"),
   teamName: z.string().min(2, "Team name must be at least 2 characters"),
   ownerName: z.string().min(2, "Owner name must be at least 2 characters"),
   purseAmount: z
@@ -28,6 +30,7 @@ export default function AddTeamForm() {
     formState: { errors },
   } = useForm({
     resolver: zodResolver(teamSchema),
+    defaultValues: { year: String(AUCTION_YEAR) },
   })
 
   const handleImageChange = (e) => {
@@ -62,13 +65,13 @@ export default function AddTeamForm() {
       setIsLoading(true)
 
       const formData = new FormData()
+      formData.append("year", data.year)
       formData.append("teamName", data.teamName)
       formData.append("ownerName", data.ownerName)
       formData.append("purseAmount", data.purseAmount)
       formData.append("availablePurse", data.purseAmount)
       if (selectedFile) formData.append("logo", selectedFile)
 
-      const API_BASE_URL = "https://tplauctionbackend.onrender.com" // Change this to your backend URL
       const response = await fetch(`${API_BASE_URL}/api/team/add`, {
         method: "POST",
         body: formData,
@@ -76,7 +79,7 @@ export default function AddTeamForm() {
 
       if (!response.ok) {
         const error = await response.json()
-        toast.error(error.message || "Failed to add team")
+        toast.error(error.error || error.message || "Failed to add team")
         return
       }
 
@@ -96,6 +99,21 @@ export default function AddTeamForm() {
       onSubmit={handleSubmit(onSubmit)}
       className="bg-white rounded-lg shadow-lg p-4 sm:p-6 lg:p-8 space-y-4 lg:space-y-6 max-w-2xl mx-auto"
     >
+      <div>
+        <label htmlFor="year" className="block text-sm font-semibold text-slate-700 mb-2">Auction Year</label>
+        <input
+          id="year"
+          type="number"
+          min="1000"
+          max="9999"
+          step="1"
+          required
+          {...register("year")}
+          className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-transparent"
+        />
+        {errors.year && <p className="text-red-500 text-sm mt-1">{errors.year.message}</p>}
+      </div>
+
       {/* Team Name */}
       <div>
         <label htmlFor="teamName" className="block text-sm font-semibold text-slate-700 mb-2">
